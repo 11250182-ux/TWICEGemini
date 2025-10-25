@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TWICE ムード・ピッカー</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Interフォントの読み込み -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome (アイコン用) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        /* Noto Sans JPを優先しつつ、Interも使えるように設定 */
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            /* TWICEの公式カラーをイメージしたグラデーション */
+            background: linear-gradient(135deg, #FFC0CB 10%, #FF69B4 100%); /* ライトピンクからマゼンタ系 (公式とは異なるが雰囲気) */
+        }
+        
+        /* グラデーションテキスト (オプション) */
+        .text-gradient {
+            background: linear-gradient(45deg, #ff7e5f, #feb47b); /* アプリコット系 */
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* カスタムボタンカラー */
+        .btn-twice {
+            background-color: #FF69B4; /* ネオンマゼンタ風 */
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .btn-twice:hover {
+            background-color: #FF1493; /* 少し濃く */
+            transform: scale(1.05);
+        }
+        
+        /* 気分ボタン */
+        .mood-btn {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .mood-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-color: #FF69B4;
+        }
+
+        /* 結果カードのアニメーション */
+        .result-card {
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-2xl mx-auto bg-white rounded-2xl shadow-2xl p-6 md:p-10">
+        
+        <!-- ヘッダー -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold mb-2">TWICE ムード・ピッカー</h1>
+            <p class="text-gray-600">今の気分にピッタリなTWICEの曲を見つけよう</p>
+        </header>
+
+        <main>
+            <!-- 気分選択セクション -->
+            <section class="mb-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">1. 気分をボタンで選ぶ</h2>
+                <div id="moodButtonsContainer" class="flex flex-wrap gap-3 justify-center">
+                    <!-- ボタンはJSで動的に生成されます -->
+                </div>
+            </section>
+
+            <!-- 自由記述セクション -->
+            <section class="mb-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">2. または、自由に書く</h2>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="customMoodInput" placeholder="例: 「とにかく盛り上がりたい」「泣けるバラード」" class="flex-grow w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400 transition">
+                    <button id="suggestButton" class="w-full sm:w-auto px-6 py-3 font-semibold btn-twice rounded-lg shadow-md">
+                        <i class="fas fa-music mr-2"></i>曲を提案
+                    </button>
+                </div>
+            </section>
+
+            <!-- 結果表示エリア -->
+            <section id="resultArea" class="mt-8 hidden">
+                <h2 id="resultTitle" class="text-xl font-semibold mb-4 text-gray-800 text-center"></h2>
+                <div id="songSuggestion" class="result-card bg-gray-50 rounded-lg shadow-lg p-6">
+                    <!-- 曲情報はJSでここに挿入されます -->
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+    <script>
+        // --- 楽曲データベース ---
+        // ※これはサンプルのデータベースです。TWICEの全曲を網羅するには、
+        //   リリースに合わせて継続的な更新と、より詳細なデータ入力が必要です。
+        // ※ムードタグは提案の精度を上げるためのものです。
+        const twiceSongDatabase = [
+            // タイトル曲 (韓国)
+            { title: "Like OOH-AHH", album: "The Story Begins", type: "Title", moods: ["upbeat", "energetic", "fun", "debut", "盛り上がる"] },
+            { title: "CHEER UP", album: "Page Two", type: "Title", moods: ["happy", "upbeat", "energetic", "fun", "cute", "応援", "元気が出る"] },
+            { title: "TT", album: "TWICEcoaster: Lane 1", type: "Title", moods: ["cute", "upbeat", "love", "sad", "切ない", "可愛い"] },
+            { title: "KNOCK KNOCK", album: "TWICEcoaster: Lane 2", type: "Title", moods: ["cute", "upbeat", "fun", "happy", "可愛い"] },
+            { title: "SIGNAL", album: "Signal", type: "Title", moods: ["upbeat", "cute", "love", "groovy"] },
+            { title: "LIKEY", album: "Twicetagram", type: "Title", moods: ["happy", "upbeat", "cute", "love", "fun", "インスタ"] },
+            { title: "Heart Shaker", album: "Merry & Happy", type: "Title", moods: ["happy", "love", "cute", "winter", "冬"] },
+            { title: "What is Love?", album: "What is Love?", type: "Title", moods: ["cute", "love", "happy", "upbeat", "映画"] },
+            { title: "Dance The Night Away", album: "Summer Nights", type: "Title", moods: ["summer", "energetic", "fun", "upbeat", "夏", "盛り上がる"] },
+            { title: "YES or YES", album: "Yes or Yes", type: "Title", moods: ["powerful", "energetic", "upbeat", "confident", "盛り上がる"] },
+            { title: "The Best Thing I Ever Did", album: "The Year of Yes", type: "Title (Repackage)", moods: ["ballad", "winter", "sentimental", "warm", "冬", "感動", "バラード"] },
+            { title: "FANCY", album: "Fancy You", type: "Title", moods: ["powerful", "upbeat", "confident", "mature", "おしゃれ"] },
+            { title: "Feel Special", album: "Feel Special", type: "Title", moods: ["inspiring", "powerful", "sentimental", "emotional", "感動", "応援"] },
+            { title: "MORE & MORE", album: "More & More", type: "Title", moods: ["energetic", "upbeat", "summer", "powerful", "夏"] },
+            { title: "I CAN'T STOP ME", album: "Eyes wide open", type: "Title", moods: ["powerful", "energetic", "retro", "80s", "かっこいい"] },
+            { title: "Alcohol-Free", album: "Taste of Love", type: "Title", moods: ["chill", "summer", "relaxing", "bossa nova", "夏", "リラックス"] },
+            { title: "SCIENTIST", album: "Formula of Love", type: "Title", moods: ["groovy", "upbeat", "fun", "love", "可愛い"] },
+            { title: "Talk that Talk", album: "Between 1&2", type: "Title", moods: ["upbeat", "energetic", "y2k", "retro", "盛り上がる"] },
+            { title: "SET ME FREE", album: "Ready to Be", type: "Title", moods: ["powerful", "confident", "energetic", "かっこいい"] },
+            { title: "One Spark", album: "With YOU-th", type: "Title", moods: ["energetic", "upbeat", "powerful", "inspiring", "元気が出る"] },
+            
+            // その他代表曲
+            { title: "The Feels", album: "The Feels (Single)", type: "English Single", moods: ["upbeat", "energetic", "fun", "powerful", "盛り上がる", "happy"] },
+            { title: "Cry for Me", album: "Cry for Me (Single)", type: "Digital Single", moods: ["powerful", "dark", "sad", "emotional", "mature", "切ない", "かっこいい"] },
+            { title: "I GOT YOU", album: "With YOU-th", type: "Pre-release Single", moods: ["upbeat", "refreshing", "dreamy", "inspiring", "友情", "エモい"] },
+            { title: "MOONLIGHT SUNRISE", album: "Ready to Be", type: "Pre-release Single", moods: ["groovy", "chill", "mature", "r&b", "おしゃれ", "夜"] },
+
+            // 日本タイトル曲
+            { title: "One More Time", album: "One More Time", type: "Title (Japan)", moods: ["upbeat", "fun", "cute", "energetic"] },
+            { title: "Candy Pop", album: "Candy Pop", type: "Title (Japan)", moods: ["cute", "anime", "fun", "happy", "可愛い"] },
+            { title: "Wake Me Up", album: "Wake Me Up", type: "Title (Japan)", moods: ["inspiring", "upbeat", "energetic", "応援", "元気が出る"] },
+            { title: "BDZ", album: "BDZ", type: "Title (Japan)", moods: ["powerful", "fun", "upbeat", "盛り上がる"] },
+            { title: "HAPPY HAPPY", album: "HAPPY HAPPY", type: "Title (Japan)", moods: ["happy", "summer", "cute", "fun", "夏"] },
+            { title: "Breakthrough", album: "Breakthrough", type: "Title (Japan)", moods: ["powerful", "confident", "summer", "かっこいい", "おしゃれ"] },
+            { title: "Fake & True", album: "&Twice", type: "Title (Japan)", moods: ["confident", "groovy", "retro", "おしゃれ"] },
+            { title: "Fanfare", album: "Fanfare", type: "Title (Japan)", moods: ["energetic", "summer", "fun", "upbeat", "応援"] },
+            { title: "Better", album: "Better", type: "Title (Japan)", moods: ["mature", "groovy", "chill", "sentimental", "おしゃれ"] },
+            { title: "Kura Kura", album: "Kura Kura", type: "Title (Japan)", moods: ["love", "upbeat", "mature", "切ない"] },
+            { title: "Perfect World", album: "Perfect World", type: "Title (Japan)", moods: ["powerful", "confident", "energetic", "かっこいい"] },
+            { title: "Doughnut", album: "Doughnut", type: "Title (Japan)", moods: ["ballad", "winter", "sad", "sentimental", "冬", "切ない", "バラード"] },
+            { title: "Hare Hare", album: "Hare Hare", type: "Title (Japan)", moods: ["happy", "upbeat", "summer", "refreshing", "元気が出る", "夏"] },
+            { title: "Celebrate", album: "Celebrate (Album)", type: "Title (Japan)", moods: ["upbeat", "fun", "happy", "inspiring", "感謝", "ファンソング"] },
+            { title: "DIVE", album: "DIVE (Album)", type: "Title (Japan)", moods: ["upbeat", "energetic", "refreshing", "盛り上がる"] },
+
+            // ソロ (ナヨン)
+            { title: "POP!", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["energetic", "upbeat", "fun", "summer", "happy", "盛り上がる", "夏"] },
+            { title: "No Problem (feat. Felix)", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["upbeat", "refreshing", "fun", "happy", "ドライブ"] },
+            { title: "LOVE COUNTDOWN (feat. Wonstein)", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["r&b", "chill", "love", "groovy", "おしゃれ"] },
+            { title: "CANDYFLOSS", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["retro", "fun", "cute", "happy", "可愛い"] },
+            { title: "ALL OR NOTHING", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["r&b", "chill", "mature", "confident"] },
+            { title: "HAPPY BIRTHDAY TO YOU", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["ballad", "warm", "chill", "sentimental", "感動"] },
+            { title: "SUNSET (English Ver.)", album: "IM NAYEON", type: "Solo (Nayeon)", moods: ["chill", "r&b", "sentimental", "relaxing", "夜", "エモい"] },
+            
+            // ソロ (ジヒョ)
+            { title: "Killin' Me Good", album: "ZONE", type: "Solo (Jihyo)", moods: ["groovy", "r&b", "mature", "confident", "おしゃれ"] },
+            { title: "Talkin' About It (feat. 24kGoldn)", album: "ZONE", type: "Solo (Jihyo)", moods: ["upbeat", "groovy", "fun", "confident"] },
+            { title: "Closer", album: "ZONE", type: "Solo (Jihyo)", moods: ["dreamy", "chill", "r&b", "夜", "おしゃれ"] },
+            { title: "Wishing On You", album: "ZONE", type: "Solo (Jihyo)", moods: ["r&b", "chill", "love", "warm", "relaxing"] },
+            { title: "Don't Wanna Go Back (Duet with Heize)", album: "ZONE", type: "Solo (Jihyo)", moods: ["ballad", "sad", "sentimental", "r&b", "切ない", "失恋"] },
+            { title: "Room", album: "ZONE", type: "Solo (Jihyo)", moods: ["chill", "sentimental", "emotional", "エモい"] },
+            { title: "Nightmare", album: "ZONE", type: "Solo (Jihyo)", moods: ["powerful", "rock", "dark", "かっこいい"] },
+
+            // ユニット (MISAMO)
+            { title: "Do not touch", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["mature", "groovy", "r&b", "chill", "おしゃれ"] },
+            { title: "Bouquet", album: "Bouquet (MISAMO)", type: "Unit (MISAMO)", moods: ["ballad", "sentimental", "inspiring", "emotional", "感動", "応援"] },
+            { title: "Marshmallow", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["chill", "cute", "relaxing", "r&b", "リラックス"] },
+            { title: "Funny Valentine", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["groovy", "mature", "chill", "おしゃれ", "夜"] },
+            { title: "It's not easy for you", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["dark", "mature", "r&b", "sad", "切ない"] },
+            { title: "Rewind", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["r&b", "chill", "sentimental", "relaxing", "エモい"] },
+            { title: "Identity", album: "Masterpiece (MISAMO)", type: "Unit (MISAMO)", moods: ["inspiring", "upbeat", "energetic", "応援", "元気が出る"] },
+            
+            // B-Side / 収録曲 (The Story Begins)
+            { title: "DO IT AGAIN", album: "The Story Begins", type: "B-side", moods: ["upbeat", "energetic", "fun", "盛り上がる"] },
+            { title: "GOING CRAZY", album: "The Story Begins", type: "B-side", moods: ["groovy", "mature", "dark", "かっこいい"] },
+            
+            // B-Side / 収録曲 (Page Two)
+            { title: "Precious Love", album: "Page Two", type: "B-side", moods: ["upbeat", "retro", "90s", "cute", "love"] },
+            { title: "Touchdown", album: "Page Two", type: "B-side", moods: ["energetic", "powerful", "fun", "盛り上がる", "応援"] },
+            
+            // B-Side / 収録曲 (TWICEcoaster: Lane 1 & 2)
+            { title: "PONYTAIL", album: "TWICEcoaster: Lane 1", type: "B-side", moods: ["upbeat", "rock", "energetic", "元気が出る"] },
+            { title: "JELLY JELLY", album: "TWICEcoaster: Lane 1", type: "B-side", moods: ["cute", "fun", "upbeat", "可愛い"] },
+            { title: "ONE IN A MILLION", album: "TWICEcoaster: Lane 1", type: "B-side", moods: ["ballad", "sentimental", "inspiring", "emotional", "感動", "応援", "ファンソング"] },
+            { title: "Ice Cream (Melting)", album: "TWICEcoaster: Lane 2", type: "B-side", moods: ["cute", "chill", "love", "sweet", "可愛い"] },
+
+            // B-Side / 収録曲 (Signal)
+            { title: "THREE TIMES A DAY", album: "Signal", type: "B-side", moods: ["chill", "r&b", "sad", "mature", "切ない"] },
+            { title: "EYE EYE EYES", album: "Signal", type: "B-side", moods: ["upbeat", "fun", "cute", "refreshing"] },
+
+            // B-Side / 収録曲 (Twicetagram & Merry & Happy)
+            { title: "TURTLE", album: "Twicetagram", type: "B-side", moods: ["chill", "cute", "relaxing", "love", "アコースティック"] },
+            { title: "MISSING U", album: "Twicetagram", type: "B-side", moods: ["upbeat", "chill", "refreshing", "ドライブ"] },
+            { title: "24/7", album: "Twicetagram", type: "B-side", moods: ["groovy", "fun", "upbeat", "happy"] },
+            { title: "LOVE LINE", album: "Twicetagram", type: "B-side", moods: ["chill", "cute", "love", "アコースティック"] },
+            { title: "SLEEPLESS NIGHT", album: "Twicetagram", type: "B-side", moods: ["ballad", "chill", "sentimental", "夜", "エモい"] },
+            { title: "Merry & Happy", album: "Merry & Happy", type: "B-side", moods: ["happy", "fun", "cute", "winter", "冬", "クリスマス"] },
+
+            // B-Side / 収録曲 (What is Love? & Summer Nights)
+            { title: "SWEET TALKER", album: "What is Love?", type: "B-side", moods: ["fun", "upbeat", "energetic", "cute"] },
+            { title: "HO!", album: "What is Love?", type: "B-side", moods: ["upbeat", "retro", "fun", "夏"] },
+            { title: "DEJAVU", album: "What is Love?", type: "B-side", moods: ["powerful", "groovy", "energetic", "かっこいい"] },
+            { title: "CHILLAX", album: "Summer Nights", type: "B-side", moods: ["chill", "summer", "relaxing", "happy", "夏", "リラックス"] },
+            { title: "Shot thru the heart", album: "Summer Nights", type: "Unit (Sana, Momo, Mina)", moods: ["upbeat", "fun", "cute", "summer", "love"] },
+
+            // B-Side / 収録曲 (Yes or Yes & The Year of "Yes")
+            { title: "SAY YOU LOVE ME", album: "Yes or Yes", type: "B-side", moods: ["cute", "fun", "upbeat", "love"] },
+            { title: "LALALA", album: "Yes or Yes", type: "B-side", moods: ["upbeat", "energetic", "fun", "盛り上がる"] },
+            { title: "YOUNG & WILD", album: "Yes or Yes", type: "B-side", moods: ["energetic", "refreshing", "upbeat", "元気が出る"] },
+            { title: "SUNSET", album: "Yes or Yes", type: "B-side", moods: ["chill", "mature", "r&b", "sentimental", "夜", "エモい"] },
+
+            // B-Side / 収録曲 (Fancy You)
+            { title: "STUCK IN MY HEAD", album: "Fancy You", type: "B-side", moods: ["powerful", "energetic", "dark", "かっこいい", "盛り上がる"] },
+            { title: "GIRLS LIKE US", album: "Fancy You", type: "B-side", moods: ["inspiring", "upbeat", "refreshing", "応援", "元気が出る"] },
+            { title: "HOT", album: "Fancy You", type: "B-side", moods: ["powerful", "groovy", "confident", "かっこいい"] },
+            { title: "TURN IT UP", album: "Fancy You", type: "B-side", moods: ["energetic", "fun", "upbeat", "盛り上がる"] },
+            { title: "STRAWBERRY", album: "Fancy You", type: "B-side", moods: ["chill", "cute", "relaxing", "sweet", "可愛い"] },
+
+            // B-Side / 収録曲 (Feel Special)
+            { title: "RAINBOW", album: "Feel Special", type: "B-side", moods: ["inspiring", "upbeat", "energetic", "応援"] },
+            { title: "GET LOUD", album: "Feel Special", type: "B-side", moods: ["powerful", "energetic", "groovy", "かっこいい"] },
+            { title: "TRICK IT", album: "Feel Special", type: "B-side", moods: ["groovy", "mature", "confident", "おしゃれ"] },
+            { title: "LOVE FOOLISH", album: "Feel Special", type: "B-side", moods: ["powerful", "confident", "dark", "groovy", "かっこいい"] },
+            { title: "21:29", album: "Feel Special", type: "B-side", moods: ["ballad", "sentimental", "inspiring", "emotional", "感動", "ファンソング"] },
+
+            // B-Side / 収録曲 (More & More)
+            { title: "OXYGEN", album: "More & More", type: "B-side", moods: ["refreshing", "upbeat", "dreamy", "ドライブ"] },
+            { title: "FIREWORK", album: "More & More", type: "B-side", moods: ["summer", "groovy", "mature", "latin", "夏", "おしゃれ"] },
+            { title: "MAKE ME GO", album: "More & More", type: "B-side", moods: ["dark", "groovy", "confident", "mature", "かっこいい"] },
+            { title: "SHADOW", album: "More & More", type: "B-side", moods: ["mature", "groovy", "dark", "おしゃれ"] },
+            { title: "SWEET SUMMER DAY", album: "More & More", type: "B-side", moods: ["fun", "summer", "upbeat", "energetic", "盛り上がる", "夏"] },
+
+            // B-Side / 収録曲 (Eyes wide open)
+            { title: "HELL IN HEAVEN", album: "Eyes wide open", type: "B-side", moods: ["mature", "groovy", "dark", "confident", "おしゃれ"] },
+            { title: "UP NO MORE", album: "Eyes wide open", type: "B-side", moods: ["groovy", "retro", "fun", "upbeat", "夜"] },
+            { title: "DO WHAT WE LIKE", album: "Eyes wide open", type: "B-side", moods: ["upbeat", "energetic", "fun", "refreshing", "ドライブ"] },
+            { title: "GO HARD", album: "Eyes wide open", type: "B-side", moods: ["powerful", "energetic", "confident", "かっこいい"] },
+            { title: "SHOT CLOCK", album: "Eyes wide open", type: "B-side", moods: ["powerful", "energetic", "groovy", "かっこいい"] },
+            { title: "HANDLE IT", album: "Eyes wide open", type: "B-side", moods: ["sad", "chill", "mature", "r&b", "失恋", "切ない"] },
+            { title: "QUEEN", album: "Eyes wide open", type: "B-side", moods: ["confident", "groovy", "mature", "おしゃれ"] },
+            { title: "BELIEVER", album: "Eyes wide open", type: "B-side", moods: ["inspiring", "upbeat", "groovy", "元気が出る"] },
+            { title: "SAY SOMETHING", album: "Eyes wide open", type: "B-side", moods: ["retro", "80s", "city pop", "chill", "夜", "ドライブ", "エモい"] },
+            { title: "BEHIND THE MASK", album: "Eyes wide open", type: "B-side", moods: ["ballad", "sad", "emotional", "sentimental", "切ない"] },
+
+            // B-Side / 収録曲 (Taste of Love)
+            { title: "First Time", album: "Taste of Love", type: "B-side", moods: ["groovy", "chill", "r&b", "mature", "おしゃれ"] },
+            { title: "Scandal", album: "Taste of Love", type: "B-side", moods: ["groovy", "mature", "retro", "80s", "かっこいい"] },
+            { title: "Conversation", album: "Taste of Love", type: "B-side", moods: ["groovy", "mature", "r&b", "chill", "おしゃれ"] },
+            { title: "Baby Blue Love", album: "Taste of Love", type: "B-side", moods: ["retro", "disco", "upbeat", "fun", "夏"] },
+            { title: "SOS", album: "Taste of Love", type: "B-side", moods: ["chill", "r&b", "summer", "sad", "切ない"] },
+            
+            // B-Side / 収録曲 (Formula of Love)
+            { title: "MOONLIGHT", album: "Formula of Love", type: "B-side", moods: ["groovy", "disco", "fun", "upbeat", "夜", "ドライブ"] },
+            { title: "CRUEL", album: "Formula of Love", type: "B-side", moods: ["groovy", "powerful", "confident", "かっこいい"] },
+            { title: "REAL YOU", album: "Formula of Love", type: "B-side", moods: ["upbeat", "fun", "retro", "disco"] },
+            { title: "ESPRESSO", album: "Formula of Love", type: "B-side", moods: ["powerful", "groovy", "confident", "かっこいい"] },
+            { title: "LAST WALTZ", album: "Formula of Love", type: "B-side", moods: ["dark", "sentimental", "emotional", "powerful", "切ない"] },
+            { title: "FILA (Fall In Love Again)", album: "Formula of Love", type: "B-side", moods: ["disco", "retro", "upbeat", "fun", "groovy"] },
+            { title: "CACTUS", album: "Formula of Love", type: "B-side", moods: ["ballad", "sad", "emotional", "rock", "切ない"] },
+            { title: "PUSH & PULL", album: "Formula of Love", type: "Unit (Jihyo, Sana, Dahyun)", moods: ["groovy", "fun", "retro", "upbeat"] },
+            { title: "HELLO", album: "Formula of Love", type: "Unit (Nayeon, Momo, Chaeyoung)", moods: ["powerful", "hiphop", "energetic", "confident", "かっこいい"] },
+            { title: "1, 3, 2", album: "Formula of Love", type: "Unit (Jeongyeon, Mina, Tzuyu)", moods: ["latin", "groovy", "mature", "sad", "切ない"] },
+            
+            // B-Side / 収録曲 (Between 1&2)
+            { title: "Queen of Hearts", album: "Between 1&2", type: "B-side", moods: ["rock", "powerful", "energetic", "fun", "盛り上がる", "応援"] },
+            { title: "BASICS", album: "Between 1&2", type: "B-side", moods: ["powerful", "confident", "retro", "y2k", "かっこいい"] },
+            { title: "Brave", album: "Between 1&2", type: "B-side", moods: ["upbeat", "groovy", "inspiring", "refreshing"] },
+            { title: "Gone", album: "Between 1&2", type: "B-side", moods: ["sad", "emotional", "dark", "r&b", "失恋", "切ない"] },
+            { title: "When We Were Kids", album: "Between 1&2", type: "B-side", moods: ["sentimental", "chill", "ballad", "emotional", "感動", "エモい"] },
+            { title: "Trouble", album: "Between 1&2", type: "B-side", moods: ["powerful", "groovy", "confident", "mature", "かっこいい"] },
+
+            // B-Side / 収録曲 (Ready to Be)
+            { title: "GOT THE THRILLS", album: "Ready to Be", type: "B-side", moods: ["energetic", "fun", "upbeat", "powerful", "盛り上がる"] },
+            { title: "BLAME IT ON ME", album: "Ready to Be", type: "B-side", moods: ["rock", "powerful", "energetic", "dark", "かっこいい"] },
+            { title: "WALLFLOWER", album: "Ready to Be", type: "B-side", moods: ["groovy", "mature", "chill", "おしゃれ"] },
+            { title: "CRAZY STUPID LOVE", album: "Ready to Be", type: "B-side", moods: ["groovy", "upbeat", "fun", "love"] },
+
+            // B-Side / 収録曲 (With YOU-th)
+            { title: "YOU GET ME", album: "With YOU-th", type: "B-side", moods: ["dreamy", "upbeat", "energetic", "refreshing"] },
+            { title: "RUSH", album: "With YOU-th", type: "B-side", moods: ["groovy", "mature", "chill", "r&b", "おしゃれ"] },
+            { title: "NEW NEW", album: "With YOU-th", type: "B-side", moods: ["upbeat", "fun", "energetic", "refreshing"] },
+            { title: "BLOOM", album: "With YOU-th", type: "B-side", moods: ["dreamy", "chill", "refreshing"] },
+
+            // B-Side / 収録曲 (日本アルバム/シングル)
+            { title: "Pink Lemonade", album: "Wake Me Up (Single)", type: "B-side (Japan)", moods: ["summer", "cute", "fun", "upbeat", "可愛い", "夏"] },
+            { title: "L.O.V.E", album: "BDZ (Album)", type: "B-side (Japan)", moods: ["cute", "upbeat", "fun", "可愛い"] },
+            { title: "Wishing", album: "BDZ (Album)", type: "B-side (Japan)", moods: ["ballad", "winter", "sentimental", "sad", "冬", "切ない"] },
+            { title: "STAY BY MY SIDE", album: "BDZ (Repackage)", type: "B-side (Japan)", moods: ["ballad", "sentimental", "inspiring", "emotional", "感動"] },
+            { title: "The Reason Why", album: "HAPPY HAPPY (Single)", type: "B-side (Japan)", moods: ["ballad", "sad", "sentimental", "emotional", "切ない"] },
+            { title: "Stronger", album: "&Twice (Album)", type: "B-side (Japan)", moods: ["powerful", "groovy", "confident", "かっこいい"] },
+            { title: "Changing!", album: "&Twice (Album)", type: "B-side (Japan)", moods: ["upbeat", "energetic", "inspiring", "応援", "元気が出る"] },
+            { title: "What You Waiting For", album: "&Twice (Album)", type: "B-side (Japan)", moods: ["groovy", "mature", "chill", "おしゃれ"] },
+            { title: "Be OK", album: "&Twice (Album)", type: "B-side (Japan)", moods: ["fun", "upbeat", "happy", "元気が出る"] },
+            { title: "REWIND YOU", album: "&Twice (Album)", type: "Unit (Momo, Jihyo, Mina)", moods: ["sad", "ballad", "sentimental", "切ない", "バラード"] },
+            { title: "How u doin'", album: "&Twice (Album)", type: "B-side (Japan)", moods: ["groovy", "mature", "chill", "r&b", "おしゃれ"] },
+            { title: "Swing", album: "Fanfare (Single)", type: "B-side (Japan)", moods: ["groovy", "mature", "jazz", "おしゃれ"] },
+            { title: "Scorpion", album: "Better (Single)", type: "B-side (Japan)", moods: ["powerful", "dark", "groovy", "mature", "かっこいい"] },
+            { title: "Good at Love", album: "Perfect World (Album)", type: "B-side (Japan)", moods: ["chill", "groovy", "mature", "r&b", "おしゃれ"] },
+            { title: "Four-leaf Clover", album: "Perfect World (Album)", type: "B-side (Japan)", moods: ["inspiring", "chill", "relaxing", "応援"] },
+            { title: "In the summer", album: "Perfect World (Album)", type: "B-side (Japan)", moods: ["summer", "fun", "upbeat", "夏", "盛り上がる"] },
+            { title: "PROMISE", album: "Perfect World (Album)", type: "B-side (Japan)", moods: ["ballad", "sentimental", "emotional", "inspiring", "感動"] },
+            { title: "Just be yourself", album: "Doughnut (Single)", type: "B-side (Japan)", moods: ["upbeat", "inspiring", "refreshing", "応援"] },
+            { title: "Voices of Delight", album: "Celebrate (Album)", type: "B-side (Japan)", moods: ["groovy", "mature", "chill", "おしゃれ"] },
+            { title: "TICK TOCK", album: "Celebrate (Album)", type: "B-side (Japan)", moods: ["powerful", "groovy", "confident", "かっこいい"] },
+            { title: "Flow like waves", album: "Celebrate (Album)", type: "B-side (Japan)", moods: ["chill", "summer", "relaxing", "r&b", "夏", "リラックス"] },
+            { title: "That's all I'm saying", album: "Celebrate (Album)", type: "B-side (Japan)", moods: ["ballad", "sad", "sentimental", "emotional", "切ない"] },
+            { title: "Catch a Wave", album: "Hare Hare (Single)", type: "B-side (Japan)", moods: ["summer", "chill", "relaxing", "refreshing", "夏"] },
+            { title: "LOVE WARNING", album: "DIVE (Album)", type: "B-side (Japan)", moods: ["cute", "retro", "fun", "upbeat", "可愛い"] },
+            { title: "Howling", album: "DIVE (Album)", type: "B-side (Japan)", moods: ["powerful", "rock", "dark", "かっこいい"] }
+        ];
+
+        // --- 気分ボタンの定義 ---
+        const moodPresets = [
+            { name: "ハッピー🎉", mood: ["happy", "fun", "可愛い"] },
+            { name: "盛り上がりたい🔥", mood: ["energetic", "upbeat", "powerful", "盛り上がる"] },
+            { name: "元気出したい💪", mood: ["inspiring", "応援", "元気が出る"] },
+            { name: "切ない・泣ける😢", mood: ["sad", "sentimental", "emotional", "切ない", "失恋", "バラード"] },
+            { name: "リラックスしたい🌿", mood: ["chill", "relaxing", "アコースティック", "リラックス"] },
+            { name: "おしゃれな気分🥂", mood: ["groovy", "mature", "r&b", "おしゃれ", "retro"] },
+            { name: "夏だ！☀️", mood: ["summer", "夏", "refreshing"] },
+            { name: "冬に聴きたい❄️", mood: ["winter", "冬", "ballad"] },
+            { name: "かっこいい曲😎", mood: ["powerful", "confident", "dark", "かっこいい"] }
+        ];
+
+        // --- DOM要素の取得 ---
+        const moodButtonsContainer = document.getElementById('moodButtonsContainer');
+        const customMoodInput = document.getElementById('customMoodInput');
+        const suggestButton = document.getElementById('suggestButton');
+        const resultArea = document.getElementById('resultArea');
+        const resultTitle = document.getElementById('resultTitle');
+        const songSuggestion = document.getElementById('songSuggestion');
+
+        // --- 気分ボタンの動的生成 ---
+        function createMoodButtons() {
+            moodPresets.forEach(preset => {
+                const button = document.createElement('button');
+                button.textContent = preset.name;
+                button.classList.add('mood-btn', 'px-4', 'py-2', 'bg-white', 'text-gray-700', 'font-semibold', 'rounded-full', 'shadow');
+                // ボタンにクリックイベントを追加
+                button.addEventListener('click', () => {
+                    // 複数のムードタグからランダムに1つ選ぶか、配列全体を渡す
+                    // ここではシンプルに配列全体を渡して、いずれかにマッチする曲を探す
+                    findSongByMood(preset.mood, `気分「${preset.name}」`);
+                });
+                moodButtonsContainer.appendChild(button);
+            });
+        }
+
+        // --- 曲を提案するメインロジック ---
+        function findSongByMood(moods, titlePrefix) {
+            let matchedSongs = [];
+
+            // moodsが配列でない場合（自由記述から来た単一の文字列など）、配列に変換
+            const searchMoods = Array.isArray(moods) ? moods.map(m => m.toLowerCase()) : [moods.toLowerCase()];
+
+            // 1. ムードタグで検索
+            matchedSongs = twiceSongDatabase.filter(song => {
+                const songMoods = song.moods.map(m => m.toLowerCase());
+                // searchMoodsのいずれかが、songMoodsに含まれているかチェック
+                return searchMoods.some(searchMood => songMoods.includes(searchMood));
+            });
+
+            // 2. 自由記述の場合、キーワードで検索（簡易版）
+            if (matchedSongs.length === 0 && !Array.isArray(moods)) {
+                const keywords = moods.toLowerCase(); // moodsは自由記述の文字列
+                matchedSongs = twiceSongDatabase.filter(song => {
+                    const songMoods = song.moods.map(m => m.toLowerCase());
+                    // タイトルやアルバム、ムードにキーワードが含まれるか（より広い検索）
+                    return song.title.toLowerCase().includes(keywords) ||
+                           songMoods.some(m => m.includes(keywords));
+                });
+            }
+
+            // 3. 結果の処理
+            if (matchedSongs.length > 0) {
+                // マッチした曲からランダムに1曲選ぶ
+                const randomSong = matchedSongs[Math.floor(Math.random() * matchedSongs.length)];
+                displaySong(randomSong, `${titlePrefix}にピッタリな曲はこちら！`);
+            } else {
+                // 4. フォールバック: マッチしなかった場合
+                const fallbackSong = twiceSongDatabase[Math.floor(Math.random() * twiceSongDatabase.length)];
+                displaySong(fallbackSong, "気分に合う曲は見つかりませんでしたが… この曲はいかがですか？");
+            }
+        }
+
+        // --- 曲の情報を表示 ---
+        function displaySong(song, titleMessage) {
+            resultTitle.textContent = titleMessage;
+            
+            // 検索クエリを生成 (例: "TWICE FANCY")
+            const searchQuery = encodeURIComponent(`TWICE ${song.title}`);
+            const appleSearchQuery = encodeURIComponent(`TWICE ${song.title} ${song.album}`);
+
+            // 各サービスへのリンク
+            const links = {
+                youtube: `https://music.youtube.com/search?q=${searchQuery}`,
+                spotify: `https://open.spotify.com/search/${searchQuery}`,
+                appleMusic: `https://music.apple.com/search?term=${appleSearchQuery}`,
+                amazonMusic: `https://music.amazon.com/search/${searchQuery}`
+            };
+
+            songSuggestion.innerHTML = `
+                <h3 class="text-3xl font-bold text-pink-600 mb-2">${song.title}</h3>
+                <p class="text-gray-600 mb-1"><strong>アルバム:</strong> ${song.album}</p>
+                <p class="text-gray-600 mb-4"><strong>タイプ:</strong> ${song.type}</p>
+                
+                <div class="flex flex-wrap gap-2 mb-6">
+                    ${song.moods.map(mood => `<span class="bg-pink-100 text-pink-700 px-3 py-1 rounded-full text-sm font-medium">${mood}</span>`).join('')}
+                </div>
+
+                <h4 class="font-semibold text-gray-700 mb-3">各種サービスで聴く:</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <a href="${links.youtube}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 transition">
+                        <i class="fab fa-youtube"></i> YouTube
+                    </a>
+                    <a href="${links.appleMusic}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-4 py-2 bg-pink-500 text-white rounded-lg shadow hover:bg-pink-600 transition">
+                        <i class="fab fa-apple"></i> Apple
+                    </a>
+                    <a href="${links.spotify}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg shadow hover:bg-green-600 transition">
+                        <i class="fab fa-spotify"></i> Spotify
+                    </a>
+                    <a href="${links.amazonMusic}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg shadow hover:bg-blue-600 transition">
+                        <i class="fab fa-amazon"></i> Amazon
+                    </a>
+                </div>
+            `;
+            
+            resultArea.classList.remove('hidden');
+        }
+
+        // --- イベントリスナーの設定 ---
+        
+        // 自由記述ボタン
+        suggestButton.addEventListener('click', () => {
+            const customMood = customMoodInput.value.trim();
+            if (customMood) {
+                // 自由記述のキーワードで検索
+                findSongByMood(customMood, `「${customMood}」な気分`);
+            } else {
+                // 何も入力されていなければランダムに提案
+                findSongByMood([], "今日のオススメ");
+            }
+        });
+
+        // Enterキーでも検索
+        customMoodInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                suggestButton.click();
+            }
+        });
+
+        // --- 初期化 ---
+        createMoodButtons();
+
+    </script>
+</body>
+</html>
+
